@@ -1,5 +1,7 @@
 # Contributing
 
+This is a hobby project with no roadmap or commitment to ongoing development. Pull requests are welcome, but review, responses, and merging are not guaranteed. GitHub issues are disabled; you can also fork and adapt the project under the MIT license.
+
 ## Development setup
 
 Install the tools pinned by this repository, then install the locked npm development dependencies:
@@ -59,11 +61,11 @@ The pull request title must also be a Conventional Commit; CI enforces both. It 
 
 ## Releases
 
-Releases are automated by release-please from Conventional Commits; do not edit the version or changelog by hand. Maintainers: see [docs/releasing.md](docs/releasing.md).
+If a release is made, release-please automates it from Conventional Commits; do not edit the version or changelog by hand. Releases are not scheduled or guaranteed. Maintainers: see [docs/releasing.md](docs/releasing.md).
 
 ## Design decisions and language
 
-- [GLOSSARY.md](GLOSSARY.md) defines the project's terms; use them in issues, code, and docs.
+- [GLOSSARY.md](GLOSSARY.md) defines the project's terms; use them in code and docs.
 - [docs/adr/](docs/adr/) records hard-to-reverse decisions. Read the relevant ADR before proposing a change that conflicts with it.
 
 ## Working with AI agents

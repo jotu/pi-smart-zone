@@ -1,7 +1,5 @@
 # Support
 
-- **Questions and ideas:** open a [feature request or question issue](https://github.com/jotu/pi-smart-zone/issues/new/choose).
-- **Bugs:** use the bug report form and include your Pi and Node.js versions.
-- **Security:** follow [SECURITY.md](SECURITY.md); do not open a public issue.
+This is a hobby project with no commitment to ongoing support or development. GitHub issues are disabled; you are welcome to fork the project and adapt it to your needs under the MIT license.
 
-This is a small, volunteer-maintained project; responses are best effort.
+For potential vulnerabilities, see [SECURITY.md](SECURITY.md).

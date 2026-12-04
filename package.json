@@ -12,9 +12,6 @@
 	"license": "MIT",
 	"author": "Joacim Turesson",
 	"homepage": "https://github.com/jotu/pi-smart-zone#readme",
-	"bugs": {
-		"url": "https://github.com/jotu/pi-smart-zone/issues"
-	},
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/jotu/pi-smart-zone.git"

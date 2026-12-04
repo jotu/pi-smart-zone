@@ -4,10 +4,10 @@ Pi extensions run with the full permissions of your user account. Review this pa
 
 ## Supported versions
 
-Only the latest released version receives security fixes.
+This is a hobby project. Security updates are not guaranteed for any version.
 
 ## Reporting a vulnerability
 
-Please do not open a public issue. Use GitHub's [private vulnerability reporting](https://github.com/jotu/pi-smart-zone/security/advisories/new) for this repository. Expect an initial response within a week.
+Please report vulnerabilities privately using GitHub's [private vulnerability reporting](https://github.com/jotu/pi-smart-zone/security/advisories/new) for this repository. If that is unavailable, use the contact options on [@jotu's GitHub profile](https://github.com/jotu). Responses are best effort and are not guaranteed.
 
 Supply-chain concerns (compromised dependencies, workflow weaknesses, unexpected package contents) are in scope.
