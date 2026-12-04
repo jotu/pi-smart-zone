@@ -1,7 +1,7 @@
 # Pi Smart Zone
 
 [![License: MIT](https://img.shields.io/github/license/jotu/pi-smart-zone)](LICENSE)
-[![Project Status: Pre-release](https://img.shields.io/badge/Project%20Status-Pre--release-orange)](#pi-smart-zone)
+[![Project Status: Hobby project](https://img.shields.io/badge/Project%20Status-Hobby%20project-blue)](#project-status)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/jotu/pi-smart-zone/badge)](https://scorecard.dev/viewer/?uri=github.com/jotu/pi-smart-zone)
 [![CodeScene Average Code Health](https://codescene.io/projects/87515/status-badges/average-code-health)](https://codescene.io/projects/87515)
 
@@ -9,7 +9,11 @@ Pi Smart Zone is a Pi extension that shows the active context usage reported by 
 
 [Matt Pocock’s skills](https://github.com/mattpocock/skills) discuss the smart zone and dump zone; this extension is inspired by that framing and adapts it into a live context-usage widget. Its thresholds and labels are project-specific heuristics.
 
-> **Pre-release:** This package has not been published to npm. Until the first public `0.1.0` release, install from GitHub or a local checkout. The npm command below is for use after that release.
+## Project status
+
+Pi Smart Zone is a hobby project created with Genie for fun and shared in case it's useful to others. There is no roadmap or commitment to ongoing development, releases, or support.
+
+You're welcome to use it, fork it, and adapt it as a foundation for your own ideas under the [MIT license](LICENSE). Pull requests are welcome, but may not receive a response or be merged.
 
 ## Widget states
 
@@ -34,18 +38,12 @@ The widget refreshes as Pi updates the active session's context usage. A pending
 
 Pi packages can run extension code. Review the source before installing, especially when granting project trust.
 
-### From GitHub (pre-release)
+### From GitHub
 
 Install the current GitHub version for your user:
 
 ```sh
 pi install git:github.com/jotu/pi-smart-zone
-```
-
-### From npm (after `0.1.0` is published)
-
-```sh
-pi install npm:@jotu_myraas/pi-smart-zone
 ```
 
 ### From a local checkout
@@ -72,8 +70,6 @@ Run this from the project where you want the widget. `--local` stores the packag
 pi install --local git:github.com/jotu/pi-smart-zone
 ```
 
-Use the npm source in this command instead after the first public release if preferred.
-
 ## Compatibility
 
 Requires Pi `>=1.5.0 <2` (the version range in `peerDependencies`) and Node.js 22.19 or newer. CI tests the locked Pi 1.5.0 and, weekly and on every change, the latest Pi 1.x release.
@@ -84,7 +80,7 @@ Requires Pi `>=1.5.0 <2` (the version range in `peerDependencies`) and Node.js 2
 pi remove git:github.com/jotu/pi-smart-zone
 ```
 
-Use the same source you installed from (for the npm source, `npm:@jotu_myraas/pi-smart-zone`), add `--local` for a project install, then restart Pi or run `/reload`.
+Use the same source you installed from, add `--local` for a project install, then restart Pi or run `/reload`.
 
 ## Usage and configuration
 
@@ -95,7 +91,7 @@ Once loaded in an interactive Pi session, the widget appears above the editor. T
 - **No widget:** Check `pi list` to confirm the package is installed. Restart Pi or run `/reload` after installing. For a project-scoped install, make sure project trust has been granted. Print and JSON modes intentionally have no widget.
 - **`CONTEXT USAGE PENDING` after startup or compaction:** Pi has not provided a current estimate yet. The extension shows pending rather than reusing a stale count; it will refresh when Pi reports usage again, such as after the next completed turn.
 - **The widget appears twice:** An older manually copied extension may still be in an extensions directory, for example `~/.pi/agent/extensions/`. Remove that old `smart-zone` copy and reload Pi, leaving only the package installation enabled.
-- **Package installation fails:** Check that the source is spelled correctly and that npm or GitHub is reachable. The npm package is unavailable until `0.1.0`; use the GitHub command in the meantime. `pi install` reports installation failures. If Pi warns that a configured package failed at startup, it skips that package's resources and retries at the next start or `/reload`.
+- **Package installation fails:** Check that the source is spelled correctly and that GitHub is reachable. `pi install` reports installation failures. If Pi warns that a configured package failed at startup, it skips that package's resources and retries at the next start or `/reload`.
 
 ## Contributing
 

@@ -1,6 +1,6 @@
 ## What and why
 
-<!-- What does this change, and why? Link the issue it closes. -->
+<!-- What does this change, and why? -->
 
 ## Checklist
 
