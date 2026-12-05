@@ -136,14 +136,74 @@ function nextVersion(current, tags, bump) {
 	return result;
 }
 
-function prepare(bump) {
+function validateNotes(value) {
+	const notes = value.replace(/\r\n/g, "\n").trim();
+	if (/^\s*##(?:\s|$)/m.test(notes)) {
+		fail(
+			"Release notes cannot contain level-two headings; use level-three headings instead."
+		);
+	}
+	const content = notes
+		.replace(/<!--[\s\S]*?-->/g, "")
+		.replace(/^\s*#{1,6}\s+.*$/gm, "")
+		.replace(/[\s*`_~#>|-]/g, "");
+	if (!content) fail("Release notes must contain meaningful text.");
+	return notes;
+}
+
+function versionSections(changelog, target) {
+	const headings = [...changelog.matchAll(/^##[ \t]+(.+)$/gm)];
+	const sections = [];
+	const versionHeading =
+		/^(?:\[([0-9]+\.[0-9]+\.[0-9]+)\]|([0-9]+\.[0-9]+\.[0-9]+))(?:[ \t]|$)/;
+	for (let i = 0; i < headings.length; i++) {
+		const heading = headings[i];
+		const match = heading[1].match(versionHeading);
+		if ((match?.[1] ?? match?.[2]) === target) {
+			const next = headings[i + 1];
+			if (next && !versionHeading.test(next[1]))
+				fail(
+					`Unexpected level-two heading after ${target}; use version headings or level-three subsections.`
+				);
+			sections.push(
+				changelog.slice(heading.index + heading[0].length, next?.index)
+			);
+		}
+	}
+	return sections;
+}
+
+function releaseNotes(changelog, target) {
+	const sections = versionSections(changelog, target);
+	if (sections.length !== 1)
+		fail(`CHANGELOG.md must contain exactly one entry for ${target}.`);
+	return validateNotes(sections[0]);
+}
+
+function addReleaseNotes(changelog, target, notes) {
+	const header = changelog.match(/^# Changelog(?:\r?\n|$)/);
+	if (!header) fail("CHANGELOG.md must start with # Changelog.");
+	if (versionSections(changelog, target).length)
+		fail(`CHANGELOG.md already has an entry for ${target}.`);
+	return `# Changelog\n\n## [${target}]\n\n${notes}\n\n${changelog.slice(header[0].length).trimStart()}`;
+}
+
+function prepare(bump, notesInput) {
 	if (!["major", "minor", "patch"].includes(bump))
-		fail("Usage: mise run release:prepare <major|minor|patch>");
+		fail(
+			"Usage: mise run release:prepare <major|minor|patch> --notes '<release notes>'"
+		);
+	const notes = validateNotes(notesInput);
 	const repository = originRepository();
 	const checkedHead = checkMain();
 	const { pkg, lock } = readVersions();
 	const tags = remoteVersions();
 	const next = nextVersion(pkg.version, tags, bump);
+	const changelog = addReleaseNotes(
+		readFileSync("CHANGELOG.md", "utf8"),
+		next,
+		notes
+	);
 	const branch = `release/v${next}`;
 	if (
 		git("branch", "--list", branch) ||
@@ -176,8 +236,9 @@ function prepare(bump) {
 		lock.packages[""].version = next;
 		writeFileSync("package.json", `${JSON.stringify(pkg, null, "\t")}\n`);
 		writeFileSync("package-lock.json", `${JSON.stringify(lock, null, "\t")}\n`);
+		writeFileSync("CHANGELOG.md", changelog);
 		run("mise", ["run", "check"]);
-		run("git", ["add", "package.json", "package-lock.json"]);
+		run("git", ["add", "package.json", "package-lock.json", "CHANGELOG.md"]);
 		run("git", ["commit", "-m", `chore: prepare v${next}`]);
 		run("git", ["push", "-u", "origin", branch]);
 		run("gh", [
@@ -214,6 +275,7 @@ function tag() {
 	if (!tags.length && pkg.version !== "0.1.0")
 		fail("The first release must be 0.1.0.");
 	const name = `v${pkg.version}`;
+	const notes = releaseNotes(readFileSync("CHANGELOG.md", "utf8"), pkg.version);
 	if (git("tag", "--list", name))
 		fail(`Local tag ${name} already exists. Inspect it before retrying.`);
 	run("mise", ["run", "check"]);
@@ -221,6 +283,7 @@ function tag() {
 		fail("origin or main changed while checks were running. Retry.");
 	if (
 		readVersions().pkg.version !== pkg.version ||
+		releaseNotes(readFileSync("CHANGELOG.md", "utf8"), pkg.version) !== notes ||
 		remoteVersions().some((entry) => compare(current, entry.parts) <= 0)
 	) {
 		fail("The release state changed while checks were running. Retry.");
@@ -232,7 +295,15 @@ function tag() {
 		`${checkedHead}:refs/tags/${name}`
 	]);
 	console.log(`Tagging ${checkedHead} as ${name}.`);
-	run("git", ["tag", "-a", name, checkedHead, "-m", `Release ${name}`]);
+	run("git", [
+		"tag",
+		"-a",
+		name,
+		checkedHead,
+		"--cleanup=verbatim",
+		"-m",
+		`Release ${name}\n\n${notes}`
+	]);
 	try {
 		if (originRepository() !== repository || checkMain() !== checkedHead)
 			fail("origin or main changed before the tag push.");
@@ -246,9 +317,13 @@ function tag() {
 
 try {
 	const [action, ...args] = process.argv.slice(2);
-	if (action === "prepare" && args.length === 1) prepare(args[0]);
+	if (action === "prepare" && args.length === 3 && args[1] === "--notes")
+		prepare(args[0], args[2]);
 	else if (action === "tag" && args.length === 0) tag();
-	else fail("Usage: release.mjs prepare <major|minor|patch> | tag");
+	else
+		fail(
+			"Usage: release.mjs prepare <major|minor|patch> --notes '<release notes>' | tag"
+		);
 } catch (error) {
 	console.error(`Release stopped: ${error.message}`);
 	process.exitCode = 1;

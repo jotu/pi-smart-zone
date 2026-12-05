@@ -75,6 +75,10 @@ function fixture() {
 		resolve(repo, "package-lock.json"),
 		`${JSON.stringify({ version: "0.0.0", packages: { "": { version: "0.0.0" } } }, null, "\t")}\n`
 	);
+	writeFileSync(
+		resolve(repo, "CHANGELOG.md"),
+		"# Changelog\n\n## [0.0.0] - Unreleased\n\nBaseline.\n"
+	);
 	git("add", ".");
 	git("commit", "-m", "initial");
 	git("push", "-u", "origin", "main");
@@ -113,7 +117,7 @@ test("refuses a different push destination", () => {
 			"origin",
 			"https://github.com/other/other.git"
 		);
-		const result = f.release("prepare", "patch");
+		const result = f.release("prepare", "patch", "--notes", "- Note");
 		assert.notEqual(result.status, 0);
 		assert.match(result.stderr, /matching fetch and push destination/);
 		assert.equal(f.git("branch", "--show-current"), "main");
@@ -125,9 +129,13 @@ test("refuses a different push destination", () => {
 test("refuses to proceed when main advances during checks", () => {
 	const f = fixture();
 	try {
-		const result = f.exec(process.execPath, [script, "prepare", "patch"], {
-			ADVANCE_MAIN: "1"
-		});
+		const result = f.exec(
+			process.execPath,
+			[script, "prepare", "patch", "--notes", "- Note"],
+			{
+				ADVANCE_MAIN: "1"
+			}
+		);
 		assert.notEqual(result.status, 0);
 		assert.match(result.stderr, /main changed while checks were running/);
 		assert.equal(f.git("branch", "--show-current"), "main");
@@ -140,7 +148,12 @@ test("refuses to proceed when main advances during checks", () => {
 test("prepares, merges and tags the first release, then calculates the next version", () => {
 	const f = fixture();
 	try {
-		let result = f.release("prepare", "patch");
+		let result = f.release(
+			"prepare",
+			"patch",
+			"--notes",
+			"### Features\n\n- Initial widget"
+		);
 		assert.equal(result.status, 0, result.stderr);
 		assert.equal(f.git("branch", "--show-current"), "release/v0.1.0");
 		assert.equal(
@@ -152,6 +165,20 @@ test("prepares, merges and tags the first release, then calculates the next vers
 				.packages[""].version,
 			"0.1.0"
 		);
+		const changelog = resolve(f.repo, "CHANGELOG.md");
+		assert.match(
+			readFileSync(changelog, "utf8"),
+			/## \[0\.1\.0\]\n\n### Features\n\n- Initial widget/
+		);
+		writeFileSync(
+			changelog,
+			readFileSync(changelog, "utf8").replace(
+				"Initial widget",
+				"Reviewed widget"
+			)
+		);
+		f.git("add", "CHANGELOG.md");
+		f.git("commit", "-m", "chore: review release notes");
 		f.git("switch", "main");
 		f.git("merge", "--ff-only", "release/v0.1.0");
 		f.git("push", "origin", "main");
@@ -161,7 +188,12 @@ test("prepares, merges and tags the first release, then calculates the next vers
 			f.git("ls-remote", "--tags", "--refs", "origin"),
 			/refs\/tags\/v0\.1\.0/
 		);
-		result = f.release("prepare", "minor");
+		assert.equal(f.git("cat-file", "-t", "v0.1.0"), "tag");
+		assert.match(
+			f.git("tag", "--list", "--format=%(contents)", "v0.1.0"),
+			/Release v0\.1\.0\n\n### Features\n\n- Reviewed widget/
+		);
+		result = f.release("prepare", "minor", "--notes", "- Next feature");
 		assert.equal(result.status, 0, result.stderr);
 		assert.equal(f.git("branch", "--show-current"), "release/v0.2.0");
 	} finally {
@@ -172,13 +204,32 @@ test("prepares, merges and tags the first release, then calculates the next vers
 test("stops on invalid input, dirty worktrees and failed checks without creating a branch", () => {
 	const f = fixture();
 	try {
-		assert.match(f.release("prepare", "invalid").stderr, /Usage/);
+		assert.match(
+			f.release("prepare", "invalid", "--notes", "- Note").stderr,
+			/Usage/
+		);
+		assert.match(f.release("prepare", "patch").stderr, /notes/i);
+		assert.match(
+			f.release("prepare", "patch", "--notes", "   ").stderr,
+			/notes/i
+		);
+		assert.match(
+			f.release("prepare", "patch", "--notes", "## [0.2.0]\nwrong").stderr,
+			/notes/i
+		);
 		writeFileSync(resolve(f.repo, "dirty"), "change");
-		assert.match(f.release("prepare", "patch").stderr, /not clean/);
+		assert.match(
+			f.release("prepare", "patch", "--notes", "- Note").stderr,
+			/not clean/
+		);
 		rmSync(resolve(f.repo, "dirty"));
-		const failed = f.exec(process.execPath, [script, "prepare", "patch"], {
-			FAIL_MISE: "1"
-		});
+		const failed = f.exec(
+			process.execPath,
+			[script, "prepare", "patch", "--notes", "- Note"],
+			{
+				FAIL_MISE: "1"
+			}
+		);
 		assert.notEqual(failed.status, 0);
 		assert.match(failed.stderr, /simulated failure/);
 		assert.equal(f.git("branch", "--show-current"), "main");
@@ -188,11 +239,59 @@ test("stops on invalid input, dirty worktrees and failed checks without creating
 	}
 });
 
+test("refuses to tag without one non-empty version entry in the merged changelog", () => {
+	const f = fixture();
+	try {
+		assert.equal(
+			f.release("prepare", "patch", "--notes", "- Initial widget").status,
+			0
+		);
+		const changelog = resolve(f.repo, "CHANGELOG.md");
+		writeFileSync(changelog, "# Changelog\n\n## [0.1.0]\n\n");
+		f.git("add", "CHANGELOG.md");
+		f.git("commit", "-m", "chore: remove release notes");
+		f.git("switch", "main");
+		f.git("merge", "--ff-only", "release/v0.1.0");
+		f.git("push", "origin", "main");
+		assert.match(f.release("tag").stderr, /notes/i);
+		assert.equal(f.git("tag", "--list", "v0.1.0"), "");
+		writeFileSync(changelog, "# Changelog\n\n## [0.0.0]\n\n- Old\n");
+		f.git("add", "CHANGELOG.md");
+		f.git("commit", "-m", "chore: remove version entry");
+		f.git("push", "origin", "main");
+		assert.match(f.release("tag").stderr, /one entry/i);
+		assert.equal(f.git("tag", "--list", "v0.1.0"), "");
+		writeFileSync(
+			changelog,
+			"# Changelog\n\n## [0.1.0]\n\n- One\n\n## Features\n\n- Two\n"
+		);
+		f.git("add", "CHANGELOG.md");
+		f.git("commit", "-m", "chore: add invalid heading");
+		f.git("push", "origin", "main");
+		assert.match(f.release("tag").stderr, /level-two heading/i);
+		assert.equal(f.git("tag", "--list", "v0.1.0"), "");
+		writeFileSync(
+			changelog,
+			"# Changelog\n\n## [0.1.0]\n\n- One\n\n## [0.1.0]\n\n- Two\n"
+		);
+		f.git("add", "CHANGELOG.md");
+		f.git("commit", "-m", "chore: duplicate release notes");
+		f.git("push", "origin", "main");
+		assert.match(f.release("tag").stderr, /one|duplicate/i);
+		assert.equal(f.git("tag", "--list", "v0.1.0"), "");
+	} finally {
+		f.cleanup();
+	}
+});
+
 test("refuses to tag before the version PR or tag the same release twice", () => {
 	const f = fixture();
 	try {
 		assert.match(f.release("tag").stderr, /Prepare and merge/);
-		assert.equal(f.release("prepare", "patch").status, 0);
+		assert.equal(
+			f.release("prepare", "patch", "--notes", "- Initial widget").status,
+			0
+		);
 		f.git("switch", "main");
 		f.git("merge", "--ff-only", "release/v0.1.0");
 		writeFileSync(resolve(f.repo, "extra"), "extra");
