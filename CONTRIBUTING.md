@@ -55,13 +55,13 @@ Only the extension source and package documents are published: `extensions/smart
 
 ## Commit messages
 
-Use [Conventional Commits](https://www.conventionalcommits.org/), for example `feat: add a widget option` or `fix: handle missing context usage`. Before version 1.0.0, `feat` commits and breaking changes bump the minor version; `fix` commits bump the patch version. Mark breaking changes with `!` in the commit header and describe them in a `BREAKING CHANGE:` footer.
+Use [Conventional Commits](https://www.conventionalcommits.org/), for example `feat: add a widget option` or `fix: handle missing context usage`. Mark breaking changes with `!` in the commit header and describe them in a `BREAKING CHANGE:` footer. Release version bumps are selected by the maintainer.
 
 The pull request title must also be a Conventional Commit; CI enforces both. It becomes the squash-merge message.
 
 ## Releases
 
-If a release is made, release-please automates it from Conventional Commits; do not edit the version or changelog by hand. Releases are not scheduled or guaranteed. Maintainers: see [docs/releasing.md](docs/releasing.md).
+Releases are not scheduled or guaranteed. Maintainers: use the version PR and Git tag workflow in [docs/releasing.md](docs/releasing.md).
 
 ## Design decisions and language
 

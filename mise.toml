@@ -69,6 +69,16 @@ description = "Run typecheck, lint, workflow lint, Renovate validation, tests, a
 shell = "bash -euo pipefail -c"
 run = "mise run typecheck && mise run lint && mise run workflow:lint && mise run renovate:validate && mise run test && mise run pack:check"
 
+[tasks."release:prepare"]
+description = "Prepare a version bump and open a release PR (major, minor, or patch)"
+shell = "bash -euo pipefail -c"
+run = "node scripts/release.mjs prepare"
+
+[tasks."release:tag"]
+description = "Tag and push the merged release version on main"
+shell = "bash -euo pipefail -c"
+run = "node scripts/release.mjs tag"
+
 [tasks."test:latest-pi"]
 description = "Type-check and test against the latest Pi 1.x release without changing the lockfile"
 shell = "bash -euo pipefail -c"
