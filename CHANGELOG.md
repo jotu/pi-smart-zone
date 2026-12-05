@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.2]
+
+- Fix signed release tags so their signatures are recognized and kept separate from release notes.
+
 ## [0.1.1]
 
 - Add manually written release notes to the changelog and annotated tags.
