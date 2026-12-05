@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.1]
+
+- Add manually written release notes to the changelog and annotated tags.
+- Document the initial v0.1.0 release retroactively; its existing tag is unchanged.
+
 ## [0.1.0]
 
 - Initial Pi package showing active context usage above the editor.
