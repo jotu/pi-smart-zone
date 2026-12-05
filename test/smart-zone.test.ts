@@ -4,7 +4,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext
 } from "@earendil-works/pi-coding-agent";
-import smartZoneExtension, { formatStatus } from "../extensions/smart-zone.ts";
+import smartZoneExtension from "../extensions/smart-zone.ts";
 
 type Handler = (event: unknown, ctx: ExtensionContext) => unknown;
 
@@ -35,8 +35,9 @@ function createExtension() {
 
 type Widget = { key: string; content?: string[]; options?: unknown };
 
-function createContext(initialTokens: number | null, hasUI = true) {
+function createContext(initialTokens: number | null | undefined, hasUI = true) {
 	let tokens = initialTokens;
+	let contextWindow: number | null | undefined = 200_000;
 	let widget: Widget | undefined;
 	const context = {
 		hasUI,
@@ -45,22 +46,25 @@ function createContext(initialTokens: number | null, hasUI = true) {
 				widget = { key, content, options };
 			}
 		},
-		getContextUsage: () => ({
-			tokens,
-			contextWindow: 200_000,
-			percent: tokens === null ? null : tokens / 2_000
-		})
+		getContextUsage: () =>
+			tokens === undefined
+				? undefined
+				: { tokens, contextWindow, percent: null }
 	} as unknown as ExtensionContext;
 	return {
 		context,
 		getWidget: () => widget,
-		setTokens(next: number | null) {
+		setTokens(next: number | null | undefined) {
 			tokens = next;
+		},
+		setContextWindow(next: number | null | undefined) {
+			contextWindow = next;
 		}
 	};
 }
 
-test("formatStatus classifies token counts at each threshold boundary", () => {
+test("widget classifies token counts at each threshold boundary", async () => {
+	const extension = createExtension();
 	const cases: [number | null | undefined, string][] = [
 		[0, "SMART ZONE · 0 tokens"],
 		[124_999, "SMART ZONE · 124,999 tokens"],
@@ -71,8 +75,99 @@ test("formatStatus classifies token counts at each threshold boundary", () => {
 		[undefined, "CONTEXT USAGE PENDING"]
 	];
 	for (const [tokens, expected] of cases) {
-		assert.equal(formatStatus(tokens), expected);
+		const { context, getWidget } = createContext(tokens);
+		await extension.fire("turn_end", context);
+		assert.equal(getWidget()?.content?.[0], expected);
 	}
+});
+
+test("invalid token estimates are shown as pending", async () => {
+	const extension = createExtension();
+	for (const tokens of [
+		-1,
+		Number.NaN,
+		Number.POSITIVE_INFINITY,
+		Number.NEGATIVE_INFINITY
+	]) {
+		const { context, getWidget } = createContext(tokens);
+		await extension.fire("turn_end", context);
+		assert.equal(getWidget()?.content?.[0], "CONTEXT USAGE PENDING");
+	}
+});
+
+test("unknown or invalid context windows show an unknown limit", async () => {
+	const extension = createExtension();
+	for (const window of [
+		undefined,
+		null,
+		0,
+		-1,
+		Number.NaN,
+		Number.POSITIVE_INFINITY
+	]) {
+		const { context, getWidget, setContextWindow } = createContext(123);
+		setContextWindow(window);
+		await extension.fire("turn_end", context);
+		assert.equal(
+			getWidget()?.content?.[0],
+			"CONTEXT LIMIT UNKNOWN · 123 tokens"
+		);
+	}
+});
+
+test("small context windows show capacity and suggest refocusing at half full", async () => {
+	const extension = createExtension();
+	const { context, getWidget, setContextWindow } = createContext(30_000);
+	setContextWindow(40_960);
+
+	await extension.fire("turn_end", context);
+
+	assert.equal(
+		getWidget()?.content?.[0],
+		"CONTEXT CAPACITY (estimate) · 30,000 / 40,960 tokens (73%) — consider /compact or /new"
+	);
+});
+
+test("capacity and model-window boundaries match the original widget", async () => {
+	const extension = createExtension();
+	const cases: [number, number, string][] = [
+		[
+			20_479,
+			40_960,
+			"CONTEXT CAPACITY (estimate) · 20,479 / 40,960 tokens (49%)"
+		],
+		[
+			20_480,
+			40_960,
+			"CONTEXT CAPACITY (estimate) · 20,480 / 40,960 tokens (50%) — consider /compact or /new"
+		],
+		[
+			100_000,
+			199_999,
+			"CONTEXT CAPACITY (estimate) · 100,000 / 199,999 tokens (50%) — consider /compact or /new"
+		],
+		[100_000, 200_000, "SMART ZONE · 100,000 tokens"],
+		[30_000, 1_000_000, "SMART ZONE · 30,000 tokens"]
+	];
+	for (const [tokens, window, expected] of cases) {
+		const { context, getWidget, setContextWindow } = createContext(tokens);
+		setContextWindow(window);
+		await extension.fire("turn_end", context);
+		assert.equal(getWidget()?.content?.[0], expected);
+	}
+});
+
+test("model changes refresh the display for the new context window", async () => {
+	const extension = createExtension();
+	const { context, getWidget, setContextWindow } = createContext(30_000);
+	await extension.fire("session_start", context);
+	assert.equal(getWidget()?.content?.[0], "SMART ZONE · 30,000 tokens");
+	setContextWindow(40_960);
+	await extension.fire("model_select", context);
+	assert.equal(
+		getWidget()?.content?.[0],
+		"CONTEXT CAPACITY (estimate) · 30,000 / 40,960 tokens (73%) — consider /compact or /new"
+	);
 });
 
 test("registers a refresh handler for every event that can change usage, plus shutdown", () => {

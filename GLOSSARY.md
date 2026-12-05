@@ -1,23 +1,31 @@
 # Pi Smart Zone
 
-How the active context size of a Pi session relates to the model's reasoning quality, shown as one of four widget states.
+Heuristic labels for a Pi session's active context usage, based on reasoning drift or estimated context capacity.
 
 ## Language
 
 **Smart zone**:
-The range of active context size, below 125,000 tokens, in which a model still reasons sharply.
+A heuristic label for context usage below 125,000 tokens when the context window is at least 200,000 tokens.
 _Avoid_: safe zone, green zone
 
 **Focus drift**:
-The transition range, from 125,000 through 150,000 tokens, in which reasoning quality may start to decline.
+A heuristic label for context usage from 125,000 through 150,000 tokens, inclusive, when the context window is at least 200,000 tokens.
 _Avoid_: warning zone
 
 **Refocus**:
-The state above 150,000 tokens, in which the session should be compacted or restarted.
+A heuristic label suggesting compaction or a new session above 150,000 tokens when the context window is at least 200,000 tokens.
 _Avoid_: overflow, context limit
 
 **Context usage pending**:
-The state in which Pi has no current estimate of active context size, such as right after compaction.
+The state in which Pi has no valid current estimate of active context size, such as right after compaction.
 _Avoid_: unknown, zero tokens
 
-The thresholds are heuristics, not model context limits.
+**Context capacity**:
+An estimate of the fraction of a smaller context window used by the active session. At 50% or above, the widget suggests refocusing.
+_Avoid_: reasoning quality, compaction threshold
+
+**Context limit unknown**:
+The state in which the active token estimate is valid but Pi has no valid context-window estimate.
+_Avoid_: context usage pending
+
+The thresholds are heuristics, not guarantees about model quality or context limits.
