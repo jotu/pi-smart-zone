@@ -1,23 +1,35 @@
 # Releasing
 
-Maintainer guide. Contributors do not need this; see [CONTRIBUTING.md](../CONTRIBUTING.md). The decision behind it is recorded in [ADR 0004](adr/0004-release-automation-and-trusted-publishing.md).
+A release is a versioned Git tag, not a GitHub Release or an npm publication. Releases are optional and unscheduled. This workflow uses only Node.js built-in modules, plus Git, mise, and an authenticated GitHub CLI (`gh`). It requires permission to push branches and tags and create pull requests on `origin`. The configured `origin` must be a github.com HTTPS or Git SSH URL with a single matching fetch and push destination.
 
-[release-please](https://github.com/googleapis/release-please/blob/main/docs/manifest-releaser.md) reads Conventional Commits on `main` and maintains a release pull request with the package version, lockfile, manifest, and changelog updates. The supported per-package [`initial-version` option](https://github.com/googleapis/release-please/blob/main/schemas/config.json), which the [release-please action docs](https://github.com/googleapis/release-please-action#package-options) map to `packages[path].initial-version`, is set to `0.1.0` here; the initial run still needs a releasable Conventional Commit, such as `feat: add a feature`, to open the first release pull request. Do not rely on arbitrary non-conventional historical commits to trigger it. Before 1.0.0, breaking changes bump the minor version. Do not edit the package version or release changelog by hand; review and merge the release pull request when ready to release.
+## 1. Prepare a release PR
 
-Merging that release pull request into `main` is the release trigger: release-please creates the GitHub release and tag, then the workflow chooses exactly one npm path:
+From the repository root on a clean `main` matching `origin/main`, run:
 
-- **Publishing enabled:** the repository variable `NPM_PUBLISH_ENABLED` must equal the string `true`, and the `npm` GitHub environment must require maintainer approval. Only this publish job has `id-token: write`; npm authenticates through OIDC trusted publishing and generates provenance. No npm token is stored or referenced.
-- **Publishing disabled (default):** if the variable is unset or anything other than `true`, the publish job is ineligible. The dry-run job runs `mise run check` and `npm publish --dry-run` instead.
+```sh
+mise run release:prepare patch  # or minor or major
+```
 
-The workflow follows [GitHub's `GITHUB_TOKEN` least-privilege guidance](https://docs.github.com/en/actions/security-for-github-actions/security-guides/automatic-token-authentication#permissions-for-the-github_token). It also requires GitHub Actions to be allowed to create pull requests in the repository's Actions settings. Before enabling publishing, the maintainer must manually:
+The first release is `0.1.0` regardless of the argument. Later releases increment the selected part of the highest remote `vMAJOR.MINOR.PATCH` tag, resetting lower parts to zero. The current package version must match that tag before preparing another release.
 
-1. Enable **Allow GitHub Actions to create and approve pull requests** in repository Settings → Actions → General.
-2. Create the `npm` environment in repository Settings → Environments and add the maintainer as a required reviewer.
-3. Configure the npm trusted publisher in the package's npm settings: choose GitHub Actions, set owner `jotu`, repository `pi-smart-zone`, workflow filename `release.yml`, and environment `npm`. The configured package `repository.url` must match this GitHub repository. The pinned Node 24.22.2 toolchain includes npm 11.19.1, meeting npm's documented minimums of Node 22.14.0 and npm 11.5.1.
-4. Verify the trusted publisher works, then set the repository Actions variable `NPM_PUBLISH_ENABLED` to exactly `true` when ready to permit approved CI publishing. Leave it unset or false to keep releases on the dry-run path.
+The task fetches tags, verifies the worktree and versions, authenticates `gh`, runs `mise run check`, and checks whether it can push. It creates and switches to `release/v<VERSION>`, updates both `package.json` and `package-lock.json`, reruns checks, commits, pushes the branch, and opens a PR against `main`. Review the PR and merge it normally. If the task fails after creating the branch, it leaves the branch and any changes in place for inspection; it does not automatically clean up.
 
-## First package setup and trusted-publishing evidence
+## 2. Tag the merged version
 
-The [npm trusted-publishing documentation](https://docs.npmjs.com/trusted-publishers) does **not explicitly answer** whether a trusted publisher can be configured before a package's first publish. It directs maintainers to configure a publisher in that package's npm settings, but does not state whether those settings are available before publication. If the package must exist first, a separately approved placeholder/bootstrap publication may be needed. A bootstrap at `0.1.0` would conflict with the goal that CI publishes the first public `0.1.0`: npm states that a published package name/version combination cannot be reused ([npm publish documentation](https://docs.npmjs.com/cli/v11/commands/npm-publish)). A different placeholder version may avoid that conflict but requires coordinating the package version and provenance plan. The maintainer must resolve the bootstrap, version, and provenance choice before enabling `NPM_PUBLISH_ENABLED`. Do not choose or perform a manual publication as part of this ticket; the bootstrap decision and any publication are human-owned. npm also says a new trusted-publisher configuration must complete a successful publish within two days and is not verified when saved, so plan and approve the bootstrap path before creating the configuration.
+After merging the PR, switch to `main`, fast-forward it from `origin`, and run:
 
-Pi reads package changelog entries from `CHANGELOG.md` using version headings such as `## [1.2.0]` or `## 1.2.0 - 2026-01-01`; release-please's version headings are compatible. See Pi's [package changelog guidance](https://github.com/earendil-works/pi/blob/main/docs/packages.md#show-a-changelog).
+```sh
+mise run release:tag
+```
+
+The task verifies that `main` is clean and matches `origin/main`, that the package and lockfile agree, and that the version is newer than existing remote version tags. It runs checks, then creates and pushes an annotated tag such as `v0.1.0` pointing to the current `main` commit. If other changes have reached `main` since the PR merged, they are included in the tag. The task rechecks `main` before pushing, but cannot lock it against concurrent updates during the push. If the push fails after the tag was created, inspect the tag, its remote status, and `main` before retrying the push shown in the error message.
+
+## Use a tagged version
+
+Add a pinned source to the `packages` array in the Chezmoi-managed Pi settings:
+
+```json
+"git:github.com/jotu/pi-smart-zone@v0.1.0"
+```
+
+Update that pin to adopt a later tag. Pi reads package changelog entries using version headings such as `## [0.1.0]`; add entries to `CHANGELOG.md` in the release PR when there is something to announce. The release task does not generate changelog entries.
