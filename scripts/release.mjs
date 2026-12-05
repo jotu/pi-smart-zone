@@ -304,6 +304,7 @@ function tag() {
 		`${checkedHead}:refs/tags/${name}`
 	]);
 	console.log(`Tagging ${checkedHead} as ${name}.`);
+	// Verbatim cleanup needs a final newline before Git appends a signature.
 	run("git", [
 		"tag",
 		"-a",
@@ -311,7 +312,7 @@ function tag() {
 		checkedHead,
 		"--cleanup=verbatim",
 		"-m",
-		`Release ${name}\n\n${notes}`
+		`Release ${name}\n\n${notes}\n`
 	]);
 	try {
 		if (originRepository() !== repository || checkMain() !== checkedHead)
