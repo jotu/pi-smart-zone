@@ -34,7 +34,7 @@ Run tasks from the repository root:
 | `mise run typecheck` | Type-check the extension against Pi's published types without emitting files. |
 | `mise run lint` | Check lint rules and formatting for code and JSON. |
 | `mise run format` | Format code and JSON files. |
-| `mise run test` | Run the extension behavior tests. |
+| `mise run test` | Run the extension and release workflow tests. |
 | `mise run pack:check` | Check the exact file list npm would publish. |
 | `mise run workflow:lint` | Lint GitHub Actions workflows with actionlint and zizmor. |
 | `mise run renovate:validate` | Validate the Renovate configuration with the pinned CLI. |
@@ -51,7 +51,7 @@ Renovate opens pull requests for mise tools, npm development dependencies, and G
 
 ## Package contents
 
-Only the extension source and package documents are published: `extensions/smart-zone.ts`, `package.json`, `README.md`, `LICENSE`, and `CHANGELOG.md`. The package-contents check enforces the exact allow-list. Contributor guidance, tests, scripts, and repository tooling are not published.
+The npm package archive would contain only `extensions/smart-zone.ts`, `package.json`, `README.md`, `LICENSE`, and `CHANGELOG.md`; the package-contents check enforces that allow-list. The project does not publish to npm: releases are Git tags, and the Git repository also contains contributor guidance, tests, scripts, and tooling.
 
 ## Commit messages
 

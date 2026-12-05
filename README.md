@@ -33,7 +33,7 @@ For context windows of **200,000 tokens or more**, fixed token-count heuristics 
 
 For **smaller context windows**, the widget shows estimated capacity instead, for example `CONTEXT CAPACITY (estimate) · 30,000 / 40,960 tokens (73%) — consider /compact or /new`. It suggests refocusing at or above 50% of the window. This early warning describes capacity, not reasoning quality or Pi's automatic compaction threshold.
 
-If the token estimate is missing or invalid, the widget shows `CONTEXT USAGE PENDING`. If the token estimate is valid but the context-window estimate is missing or invalid, it shows `CONTEXT LIMIT UNKNOWN` with the token count. The widget refreshes as Pi updates usage, and shows pending instead of a stale count after compaction. Suggestions never run `/compact` or `/new` for you.
+If the token estimate is missing or invalid, the widget shows `CONTEXT USAGE PENDING`. If the token estimate is valid but the context-window estimate is missing or invalid, it shows `CONTEXT LIMIT UNKNOWN` with the token count. The widget reads Pi's current estimate at session start, after each turn and compaction, and when the model or session tree changes. If Pi has no estimate after compaction, it shows pending. Suggestions never run `/compact` or `/new` for you.
 
 ## Install
 
@@ -45,6 +45,12 @@ Install the current GitHub version for your user:
 
 ```sh
 pi install git:github.com/jotu/pi-smart-zone
+```
+
+To pin a specific release instead, include its tag, for example:
+
+```sh
+pi install git:github.com/jotu/pi-smart-zone@v0.1.2
 ```
 
 ### From a local checkout
@@ -73,7 +79,7 @@ pi install --local git:github.com/jotu/pi-smart-zone
 
 ## Compatibility
 
-Requires Pi `>=1.5.0 <2` (the version range in `peerDependencies`) and Node.js 22.19 or newer. CI tests the locked Pi 1.5.0 and, weekly and on every change, the latest Pi 1.x release.
+Requires Pi `>=1.5.0 <2` (the version range in `peerDependencies`) and Node.js 22.19 or newer. On pull requests, pushes to `main`, and weekly, CI type-checks and runs tests against both the locked Pi 1.5.0 and the latest compatible Pi 1.x. Widget tests use a mocked Pi API rather than a live Pi session.
 
 ## Uninstall
 
@@ -90,7 +96,7 @@ Once loaded in an interactive Pi session, the widget appears above the editor. T
 ## Troubleshooting
 
 - **No widget:** Check `pi list` to confirm the package is installed. Restart Pi or run `/reload` after installing. For a project-scoped install, make sure project trust has been granted. Print and JSON modes intentionally have no widget.
-- **`CONTEXT USAGE PENDING` after startup or compaction:** Pi has not provided a current estimate yet. The extension shows pending rather than reusing a stale count; it will refresh when Pi reports usage again, such as after the next completed turn.
+- **`CONTEXT USAGE PENDING` after startup or compaction:** Pi has not provided a current estimate yet. The widget reads the estimate again at the next refresh event, such as a completed turn.
 - **The widget appears twice:** An older manually copied extension may still be in an extensions directory, for example `~/.pi/agent/extensions/`. Remove that old `smart-zone` copy and reload Pi, leaving only the package installation enabled.
 - **Package installation fails:** Check that the source is spelled correctly and that GitHub is reachable. `pi install` reports installation failures. If Pi warns that a configured package failed at startup, it skips that package's resources and retries at the next start or `/reload`.
 
