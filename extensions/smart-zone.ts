@@ -7,14 +7,31 @@ import type {
 const WIDGET_KEY = "smart-zone";
 const SMART_ZONE_LIMIT = 125_000;
 const REFOCUS_LIMIT = 150_000;
+const LARGE_CONTEXT_WINDOW = 200_000;
 
 /** Describe the active context usage; `null` or `undefined` means Pi has no estimate. */
-export function formatStatus(tokens: number | null | undefined): string {
-	if (typeof tokens !== "number") {
+export function formatStatus(
+	tokens: number | null | undefined,
+	contextWindow?: number | null
+): string {
+	if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens < 0) {
 		return "CONTEXT USAGE PENDING";
 	}
 
 	const count = `${tokens.toLocaleString("en-US")} tokens`;
+	if (
+		typeof contextWindow !== "number" ||
+		!Number.isFinite(contextWindow) ||
+		contextWindow <= 0
+	) {
+		return `CONTEXT LIMIT UNKNOWN · ${count}`;
+	}
+	if (contextWindow < LARGE_CONTEXT_WINDOW) {
+		const capacity = `${tokens.toLocaleString("en-US")} / ${contextWindow.toLocaleString("en-US")} tokens (${Math.floor((tokens / contextWindow) * 100)}%)`;
+		const warning =
+			tokens >= contextWindow / 2 ? " — consider /compact or /new" : "";
+		return `CONTEXT CAPACITY (estimate) · ${capacity}${warning}`;
+	}
 	if (tokens < SMART_ZONE_LIMIT) {
 		return `SMART ZONE · ${count}`;
 	}
@@ -28,9 +45,14 @@ function updateWidget(ctx: ExtensionContext): void {
 	if (!ctx.hasUI) {
 		return;
 	}
-	ctx.ui.setWidget(WIDGET_KEY, [formatStatus(ctx.getContextUsage()?.tokens)], {
-		placement: "aboveEditor"
-	});
+	const usage = ctx.getContextUsage();
+	ctx.ui.setWidget(
+		WIDGET_KEY,
+		[formatStatus(usage?.tokens, usage?.contextWindow)],
+		{
+			placement: "aboveEditor"
+		}
+	);
 }
 
 export default function smartZone(pi: ExtensionAPI): void {

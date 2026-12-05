@@ -5,7 +5,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/jotu/pi-smart-zone/badge)](https://scorecard.dev/viewer/?uri=github.com/jotu/pi-smart-zone)
 [![CodeScene Average Code Health](https://codescene.io/projects/87515/status-badges/average-code-health)](https://codescene.io/projects/87515)
 
-Pi Smart Zone is a Pi extension that shows the active context usage reported by Pi above the editor. Its labels are heuristics about when reasoning quality may drift—not guarantees about model quality or context limits. The extension never compacts, resets, or otherwise changes your session; you stay in control.
+Pi Smart Zone is a Pi extension that shows the active context usage reported by Pi above the editor. Its labels use heuristics about reasoning drift or context capacity—not guarantees about model quality or context limits. The extension never compacts, resets, or otherwise changes your session; you stay in control.
 
 [Matt Pocock’s skills](https://github.com/mattpocock/skills) discuss the smart zone and dump zone; this extension is inspired by that framing and adapts it into a live context-usage widget. Its thresholds and labels are project-specific heuristics.
 
@@ -17,22 +17,23 @@ You're welcome to use it, fork it, and adapt it as a foundation for your own ide
 
 ## Widget states
 
-The widget is a single line above the editor:
+The widget displays a line of text above the editor; long messages may wrap on narrow terminals:
 
 ```text
 SMART ZONE · 84,213 tokens
 ```
 
-The thresholds are fixed heuristics, not model-specific limits:
+For context windows of **200,000 tokens or more**, fixed token-count heuristics are used:
 
 | State | Context usage | Example widget line |
 | --- | --- | --- |
 | **Smart zone** | Below 125,000 tokens | `SMART ZONE · 124,999 tokens` |
 | **Focus drift** | 125,000 through 150,000 tokens, inclusive | `FOCUS DRIFT · 125,000 tokens` |
 | **Refocus** | Above 150,000 tokens | `REFOCUS · 150,001 tokens — /compact or /new` |
-| **Context usage pending** | Pi has no current context estimate | `CONTEXT USAGE PENDING` |
 
-The widget refreshes as Pi updates the active session's context usage. A pending state is shown instead of a stale count when no current estimate is available, such as just after compaction. **Refocus** suggests `/compact` or `/new`; it does not run either command for you.
+For **smaller context windows**, the widget shows estimated capacity instead, for example `CONTEXT CAPACITY (estimate) · 30,000 / 40,960 tokens (73%) — consider /compact or /new`. It suggests refocusing at or above 50% of the window. This early warning describes capacity, not reasoning quality or Pi's automatic compaction threshold.
+
+If the token estimate is missing or invalid, the widget shows `CONTEXT USAGE PENDING`. If the token estimate is valid but the context-window estimate is missing or invalid, it shows `CONTEXT LIMIT UNKNOWN` with the token count. The widget refreshes as Pi updates usage, and shows pending instead of a stale count after compaction. Suggestions never run `/compact` or `/new` for you.
 
 ## Install
 
@@ -84,7 +85,7 @@ Use the same source you installed from, add `--local` for a project install, the
 
 ## Usage and configuration
 
-Once loaded in an interactive Pi session, the widget appears above the editor. There is nothing to configure in this version: the thresholds and labels are fixed. The extension does not render in print or JSON modes, which have no interactive UI.
+Once loaded in an interactive Pi session, the widget appears above the editor. There is nothing to configure in this version: the thresholds and labels are fixed heuristics. The extension does not render in print or JSON modes, which have no interactive UI.
 
 ## Troubleshooting
 
