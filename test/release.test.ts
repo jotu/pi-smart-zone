@@ -201,6 +201,50 @@ test("prepares, merges and tags the first release, then calculates the next vers
 	}
 });
 
+test("signed release tags have a detectable signature after the notes", () => {
+	const f = fixture();
+	try {
+		const signer = resolve(f.repo, "../bin/fake-gpg");
+		// A fake signer lets Git exercise signature parsing without a real key.
+		writeFileSync(
+			signer,
+			`#!/bin/sh
+while IFS= read -r line; do :; done
+printf '[GNUPG:] SIG_CREATED D 1 10 00 0 test\\n' >&2
+printf '%s\\n' '-----BEGIN PGP SIGNATURE-----' '' 'ZmFrZQ==' '=AAAA' '-----END PGP SIGNATURE-----'
+`
+		);
+		chmodSync(signer, 0o755);
+		f.git("config", "gpg.program", signer);
+		f.git("config", "tag.gpgSign", "true");
+		f.git("config", "user.signingkey", "test");
+		assert.equal(f.release("prepare", "patch", "--notes", "- Note").status, 0);
+		f.git("switch", "main");
+		f.git("merge", "--ff-only", "release/v0.1.0");
+		f.git("push", "origin", "main");
+		const tagged = f.release("tag");
+		assert.equal(tagged.status, 0, tagged.stderr);
+		assert.match(
+			f.git(
+				"for-each-ref",
+				"--format=%(contents:signature)",
+				"refs/tags/v0.1.0"
+			),
+			/^-----BEGIN PGP SIGNATURE-----/
+		);
+		assert.equal(
+			f.git("for-each-ref", "--format=%(contents:body)", "refs/tags/v0.1.0"),
+			"- Note"
+		);
+		assert.match(
+			f.git("cat-file", "-p", "v0.1.0"),
+			/- Note\n-----BEGIN PGP SIGNATURE-----/
+		);
+	} finally {
+		f.cleanup();
+	}
+});
+
 test("validates text outside comments without joining lines and preserves the original notes", () => {
 	const f = fixture();
 	try {
