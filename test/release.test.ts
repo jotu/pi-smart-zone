@@ -201,6 +201,41 @@ test("prepares, merges and tags the first release, then calculates the next vers
 	}
 });
 
+test("validates text outside comments without joining lines and preserves the original notes", () => {
+	const f = fixture();
+	try {
+		assert.match(
+			f.release("prepare", "patch", "--notes", "<!-- hidden -->").stderr,
+			/meaningful text/
+		);
+		assert.match(
+			f.release(
+				"prepare",
+				"patch",
+				"--notes",
+				"### Heading\n<!-- hidden\ncomment -->"
+			).stderr,
+			/meaningful text/
+		);
+		const notes = "### Heading<!-- hidden\n-->Visible change";
+		const result = f.release("prepare", "patch", "--notes", notes);
+		assert.equal(result.status, 0, result.stderr);
+		assert.ok(
+			readFileSync(resolve(f.repo, "CHANGELOG.md"), "utf8").includes(notes)
+		);
+		f.git("switch", "main");
+		f.git("merge", "--ff-only", "release/v0.1.0");
+		f.git("push", "origin", "main");
+		const tagged = f.release("tag");
+		assert.equal(tagged.status, 0, tagged.stderr);
+		assert.ok(
+			f.git("tag", "--list", "--format=%(contents)", "v0.1.0").includes(notes)
+		);
+	} finally {
+		f.cleanup();
+	}
+});
+
 test("stops on invalid input, dirty worktrees and failed checks without creating a branch", () => {
 	const f = fixture();
 	try {

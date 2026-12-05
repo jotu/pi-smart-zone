@@ -143,9 +143,18 @@ function validateNotes(value) {
 			"Release notes cannot contain level-two headings; use level-three headings instead."
 		);
 	}
-	const content = notes
-		.replace(/<!--[\s\S]*?-->/g, "")
-		.replace(/^\s*#{1,6}\s+.*$/gm, "")
+	// Mask comments only for the content check; the original notes are preserved.
+	// Keep newlines and separators so removing a comment cannot join adjacent text.
+	let masked = "";
+	let offset = 0;
+	for (const comment of notes.matchAll(/<!--[\s\S]*?-->/g)) {
+		masked += notes.slice(offset, comment.index);
+		masked += comment[0].replace(/[^\n]/g, " ");
+		offset = comment.index + comment[0].length;
+	}
+	masked += notes.slice(offset);
+	const content = masked
+		.replace(/^[ \t]*#{1,6}[ \t]+.*$/gm, "")
 		.replace(/[\s*`_~#>|-]/g, "");
 	if (!content) fail("Release notes must contain meaningful text.");
 	return notes;
